@@ -1,0 +1,16 @@
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Office temporary/lock files
+~$*
+
+# Analysis outputs - never commit data
+Previous_runs/
+*.xlsx
+*.xls
+*.zip
+
+# ImageJ leftovers
+*.roi

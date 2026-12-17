@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle" fill="currentColor">
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs>
+  <rect x="15" y="40" width="170" height="96" rx="8" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="100" y="70" font-weight="600">INPUT folder</text>
+  <text x="100" y="94" font-size="12" fill-opacity="0.7">images to annotate</text>
+  <line x1="185" y1="88" x2="237" y2="88" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="245" y="40" width="170" height="96" rx="8" fill="#FA500F" fill-opacity="0.15" stroke="#FA500F"/>
+  <text x="330" y="62" font-weight="600" fill="#FA500F">Annotate in</text>
+  <text x="330" y="80" font-weight="600" fill="#FA500F">Trainable Weka</text>
+  <text x="330" y="102" font-size="12" fill-opacity="0.85">per image: traces,</text>
+  <text x="330" y="118" font-size="12" fill-opacity="0.85">Next image / Stop</text>
+  <line x1="415" y1="88" x2="467" y2="88" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="475" y="40" width="150" height="96" rx="8" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="550" y="62" font-weight="600">Model/data pair</text>
+  <text x="550" y="84" font-size="11" fill-opacity="0.7">&lt;pair&gt;/</text>
+  <text x="550" y="100" font-size="11" fill-opacity="0.7">classifier.model</text>
+  <text x="550" y="116" font-size="11" fill-opacity="0.7">data.arff</text>
+  <line x1="330" y1="136" x2="330" y2="176" stroke="currentColor" marker-end="url(#a)"/>
+  <text x="320" y="205" font-size="12" fill-opacity="0.7">Training validated by observation and cross-validation</text>
+  <text x="320" y="223" font-size="12" fill-opacity="0.7">launched in the Weka Explorer.</text>
+</svg>

@@ -1,0 +1,7 @@
+# Auto-detect text files, normalize line endings in the repo
+* text=auto
+
+# Keep the macro files byte-identical:
+# CRLF line endings and Windows-1252 encoding (.bas) must be preserved exactly
+*.ijm -text
+*.bas -text

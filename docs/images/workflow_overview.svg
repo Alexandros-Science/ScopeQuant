@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 310" font-family="system-ui, sans-serif" font-size="14" text-anchor="middle" fill="currentColor">
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs>
+  <text x="167" y="40" font-size="12" font-weight="600" fill="#FA500F">Pre-processing</text>
+  <text x="405" y="40" font-size="12" font-weight="600" fill="#FA500F">Quantification</text>
+  <rect x="8" y="105" width="88" height="80" rx="8" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="52" y="135" font-size="12" font-weight="600">INPUT</text>
+  <text x="52" y="152" font-size="12" font-weight="600">folder</text>
+  <text x="52" y="168" font-size="10" fill-opacity="0.7">CZI · ND · LIF</text>
+  <line x1="96" y1="145" x2="106" y2="145" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="108" y="64" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="167" y="84" font-size="11">Manual ROI Drawing</text>
+  <rect x="108" y="106" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="167" y="126" font-size="11">Weka training</text>
+  <rect x="108" y="148" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="167" y="168" font-size="11">Image review</text>
+  <rect x="108" y="190" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="167" y="210" font-size="11">None</text>
+  <line x1="226" y1="145" x2="236" y2="145" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="238" y="105" width="92" height="80" rx="8" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="284" y="135" font-size="12" font-weight="600">OUTPUT /</text>
+  <text x="284" y="152" font-size="12" font-weight="600">working</text>
+  <text x="284" y="168" font-size="12" font-weight="600">folder</text>
+  <line x1="330" y1="145" x2="340" y2="145" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="346" y="64" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="405" y="84" font-size="11">Weka segmentation</text>
+  <rect x="346" y="106" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="405" y="126" font-size="11">Weka 3D_alpha</text>
+  <rect x="346" y="148" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="405" y="168" font-size="11">Size measurement</text>
+  <rect x="346" y="190" width="118" height="32" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="405" y="210" font-size="11">None</text>
+  <line x1="464" y1="145" x2="474" y2="145" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="476" y="64" width="156" height="44" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="554" y="82" font-size="11" font-weight="600">Excel tables</text>
+  <text x="554" y="98" font-size="10" fill-opacity="0.7">Results_ROI · GlobalTable · Measurements</text>
+  <line x1="554" y1="108" x2="554" y2="126" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="476" y="130" width="156" height="42" rx="6" fill="#FA500F" fill-opacity="0.15" stroke="#FA500F"/>
+  <text x="554" y="155" font-size="10" font-weight="600" fill="#FA500F">ScopeQuant_Summary</text>
+  <line x1="554" y1="172" x2="554" y2="190" stroke="currentColor" marker-end="url(#a)"/>
+  <rect x="476" y="194" width="156" height="42" rx="6" fill="currentColor" fill-opacity="0.06" stroke="currentColor"/>
+  <text x="554" y="211" font-size="11" font-weight="600">Excel summary</text>
+  <text x="554" y="227" font-size="10" fill-opacity="0.7">GlobalResultsTable_&lt;date&gt;.xlsx</text>
+  <text x="320" y="268" font-size="12" fill-opacity="0.7">Weka 3D_alpha is alpha: not yet validated.</text>
+  <text x="320" y="288" font-size="12" fill-opacity="0.7">Previous outputs archived automatically (Previous_runs/); settings saved between runs.</text>
+</svg>

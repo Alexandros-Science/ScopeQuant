@@ -1,0 +1,16 @@
+preprocessing=None
+quantification=None
+input_folder=
+working_folder=
+weka_folder=
+weka_pair=
+threshold_type=Auto
+threshold_method=Intermodes
+particles_choice=No
+min_size=0.5
+max_size=1.5
+min_circ=0.4
+max_circ=1.0
+show=Masks
+exclude_edges_3d=Yes
+measure_method=Segmented Line
