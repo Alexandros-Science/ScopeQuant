@@ -53,7 +53,7 @@ To receive updates: come back to the **Releases** page from time to time, or cli
 ## ScopeQuant_Workflow features
 
 - **Pre-processing (one choice per run):** `Manual ROI Drawing` (batch user-drawn ROIs), `Weka training` (annotate images and train a classifier), `Image review` (microscope metadata extraction + brightness/contrast capture), `None`.
-- **Quantification (one choice per run):** `Weka segmentation` (2D object detection per ROI, auto or manual threshold, Analyze Particles), `Weka 3D_alpha` (3D objects, volumes and nearest-neighbour distances), `Size measurement (manual)` (traced Segmented Lines), `None`.
+- **Quantification (one choice per run):** `Weka segmentation` (2D object detection per ROI, selectable probability-map slice, auto or manual threshold, Analyze Particles), `Weka 3D_alpha` (3D objects, volumes and nearest-neighbour distances), `Size measurement (manual)` (traced Segmented Lines), `None`.
 - Batch processing of whole folders via Bio-Formats: CZI (ZEN), ND (MetaMorph), LIF (Leica) and common image formats, multi-series acquisitions supported.
 - **Saved settings**: the full configuration is proposed for reuse at startup (with a detail view), with automatic backup of the previous settings file.
 - **Automatic archiving**: outputs of previous runs found in the output folder are moved to `Previous_runs/Run_<timestamp>/` — nothing is ever deleted, and each run starts on a clean folder.
@@ -98,6 +98,10 @@ flowchart LR
 Tested environment: **Windows**, ImageJ 1.54p (Java 1.8.0_322, 64-bit).
 
 Validated by the author's tests (December 2026): Manual ROI Drawing, Weka 2D segmentation, Weka training, Image review on CZI files, settings save/load, English UI.
+
+ScopeQuant v1.0.1 replaces the internal versions used during method development, with identical quantification algorithms (differences limited to dialog interface and output file naming).
+
+**Reproducibility note:** object counts can vary by a few detections between ImageJ/Fiji versions (tested between ImageJ 1.54f of 2023-08-01 and the latest 1.54p, updated 2026-12-16): the automatic threshold step (Intermodes) applied to the probability map can yield a slightly different threshold value between versions, which changes the binary mask. For longitudinal studies, keep the same version as the documented one (ImageJ 1.54p).
 
 Not yet validated on real runs: automatic archiving, the Size measurement integration, Image review on ND/LIF files (on LIF, not all acquisition metadata is detected).
 

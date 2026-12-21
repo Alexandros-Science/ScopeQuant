@@ -4,6 +4,7 @@ input_folder=
 working_folder=
 weka_folder=
 weka_pair=
+weka_slice=1
 threshold_type=Auto
 threshold_method=Intermodes
 particles_choice=No

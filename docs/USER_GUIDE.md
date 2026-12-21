@@ -1,6 +1,6 @@
 # User Guide
 
-## Part 1 — ImageJ Workflow macro (`ScopeQuant_Workflow.ijm` v1.0)
+## Part 1 — ImageJ Workflow macro (`ScopeQuant_Workflow.ijm` v1.0.1)
 
 ![ScopeQuant Workflow overview](images/workflow_overview.svg)
 
@@ -81,7 +81,7 @@ Experiment name/
 - **Image review**: opens each image so you can adjust display; extracts microscope metadata (device, objective, channels, exposure, intensity; calibrated on ZEN/CZI, MetaMorph/ND and Leica/LIF) into `ImageReview_Observations.xlsx`, where you can write your observations, and captures the brightness/contrast used for your image into `ImageReview_BC.xlsx` (warning: keep every image open — the B/C values are saved only after all images have been reviewed and you click the final OK; the last brightness/contrast values set on each image are the ones saved, and there is no need to click Apply).
    ![Image review flow](images/image_review.svg)
    *Image review: adjust each image; metadata, observations and brightness/contrast are written to two Excel files.*
-- **Weka segmentation (2D)**: choose a model/data **pair** (each subfolder of the Weka folder must contain one `.model` and one `.arff`), threshold mode (auto with method, or manual per image), Analyze Particles (min/max size and circularity) and display. Outputs: per-image `Results_ROI_<base>.xlsx` (File, Roi, Area, Mean, Min, Max, threshold and Weka info), a batch recap `GlobalTable.xlsx`, and for each image: `<base>_Probability maps.tif` (the segmentation result), `<base>_ResultRoiIn.tif` (original image with the ROIs in yellow and their number), `<base>_ResultRoiOut.tif` (original image with the ROIs in yellow, without numbers) and `<base>_CountSummary.tif` (the ROIs drawn in white).
+- **Weka segmentation (2D)**: choose a model/data **pair** (each subfolder of the Weka folder must contain one `.model` and one `.arff`), the **probability map slice** carrying the class of interest (the class order depends on the trained model; check a saved `<base>_Probability maps.tif` or the TWS window if unsure), threshold mode (auto with method, or manual per image), Analyze Particles (min/max size and circularity) and display. Outputs: per-image `Results_ROI_<base>.xlsx` (File, Roi, Area, Mean, Min, Max, threshold and Weka info), a batch recap `GlobalTable.xlsx`, and for each image: `<base>_Probability maps.tif` (the segmentation result), `<base>_ResultRoiIn.tif` (original image with the ROIs in yellow and their number), `<base>_ResultRoiOut.tif` (original image with the ROIs in yellow, without numbers) and `<base>_CountSummary.tif` (the ROIs drawn in white).
    ![Weka segmentation flow](images/weka_segmentation.svg)
    *Weka segmentation (2D): threshold + Analyze Particles on each ROI; per-image and batch Excel tables.*
 - **Weka 3D_alpha**: 3D object segmentation and measurements (volume, nearest-neighbour distances) into `GlobalTable3D.xlsx` and per-image CSV/ZIP outputs. **Alpha status, not yet validated.**
@@ -119,6 +119,7 @@ Notes: French answers `Oui`/`Non` are still accepted in dialogs; the `Parameters
 
 ## Known limitations
 
+- **Reproducibility**: object counts can vary by a few detections between ImageJ/Fiji versions: the automatic threshold step applied to the probability map (Intermodes) can yield a slightly different threshold value between versions, which changes the binary mask (`Analyze Particles` gives identical results on the same mask). Tested between ImageJ 1.54f of 2023-08-01 and the latest 1.54p, updated 2026-12-16. For longitudinal studies, keep the same version as the documented one (see `INSTALL.md`, ImageJ 1.54p).
 - The workflow targets **Windows**: automatic opening of the observations Excel file and the zip archiving rely on Windows tools.
 - **Image review on LIF files**: not all acquisition metadata is detected.
 - **Antivirus**: the zip archiving launches standard Windows tools directly from Excel; some antiviruses may flag this as suspicious. This is a false positive — add an exclusion for Excel or the file, or compress the folder manually.

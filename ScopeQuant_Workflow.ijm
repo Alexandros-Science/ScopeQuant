@@ -1,5 +1,10 @@
 // =====================================================================
-// ScopeQuant Workflow - v1.0
+// ScopeQuant Workflow - v1.0.1
+// v1.0.1: NEW "Probability map slice to quantify" option (Weka segmentation
+//         dialog + weka_slice settings key): the class order of the TWS
+//         probability map stack depends on the trained model, so the slice
+//         carrying the class of interest is now selectable (default 1 =
+//         previous behaviour; v1.0.0 settings files stay valid).
 //
 // WORKFLOW (upstream dialog, ONE choice per step, extensible):
 //   1. Pre-processing : "Manual ROI Drawing" | "Weka training" |
@@ -588,6 +593,8 @@ if (File.exists(settingsFile) && !File.isDirectory(settingsFile)) {
 	rShow = readSetting("show");
 	rExcl = readSetting("exclude_edges_3d");
 	rMeth = readSetting("measure_method");
+	rProbSlice = readSetting("weka_slice");
+	if (rProbSlice == "") rProbSlice = "1";
 	settingsDetail = "Pre-processing: " + rPre;
 	settingsDetail = settingsDetail + "\nQuantification: " + rQuant;
 	if (rInput != "") {
@@ -602,6 +609,9 @@ if (File.exists(settingsFile) && !File.isDirectory(settingsFile)) {
 		settingsDetail = settingsDetail + "\nAnalyze Particles: " + rPart;
 		if (rPart == "Yes") {
 			settingsDetail = settingsDetail + "\n  size " + rMinS + "-" + rMaxS + ", circularity " + rMinC + "-" + rMaxC + ", show " + rShow;
+		}
+		if (rQuant == "Weka segmentation") {
+			settingsDetail = settingsDetail + "\nProbability map slice: " + rProbSlice;
 		}
 	}
 	if (rQuant == "Weka 3D_alpha") {
@@ -695,6 +705,8 @@ if (File.exists(settingsFile) && !File.isDirectory(settingsFile)) {
 				rShow = readSetting("show");
 				rExcl = readSetting("exclude_edges_3d");
 				rMeth = readSetting("measure_method");
+				rProbSlice = readSetting("weka_slice");
+				if (rProbSlice == "") rProbSlice = "1";
 				settingsDetail = "Pre-processing: " + rPre;
 				settingsDetail = settingsDetail + "\nQuantification: " + rQuant;
 				if (rInput != "") {
@@ -709,6 +721,9 @@ if (File.exists(settingsFile) && !File.isDirectory(settingsFile)) {
 					settingsDetail = settingsDetail + "\nAnalyze Particles: " + rPart;
 					if (rPart == "Yes") {
 						settingsDetail = settingsDetail + "\n  size " + rMinS + "-" + rMaxS + ", circularity " + rMinC + "-" + rMaxC + ", show " + rShow;
+					}
+					if (rQuant == "Weka segmentation") {
+						settingsDetail = settingsDetail + "\nProbability map slice: " + rProbSlice;
 					}
 				}
 				if (rQuant == "Weka 3D_alpha") {
@@ -2153,6 +2168,11 @@ if (settingsLoaded == 0) {
 	Dialog.addNumber("Minimum circularity: ", 0.4);
 	Dialog.addNumber("Maximum circularity: ", 1.0);
 	Dialog.addChoice("Show: ", newArray("Masks", "Outlines", "Ellipses", "Overlay", "Count Masks", "Bare Outlines", "Nothing"));
+	if (quantification == "Weka segmentation") {
+		// v1.0.1: the class order of the probability map stack depends on the
+		// model; the slice carrying the class of interest may not be the first
+		Dialog.addNumber("Probability map slice to quantify: ", 1);
+	}
 	if (quantification == "Weka 3D_alpha") {
 		// only shown in 3D mode (irrelevant in 2D)
 		Dialog.addRadioButtonGroup("Exclude objects touching the stack edges?", newArray("Yes", "No"), 1, 2, "Yes");
@@ -2168,6 +2188,15 @@ if (settingsLoaded == 0) {
 	minCirc = replace("" + Dialog.getNumber(), ",", ".");
 	maxCirc = replace("" + Dialog.getNumber(), ",", ".");
 	showOption = Dialog.getChoice();
+	if (quantification == "Weka segmentation") {
+		// v1.0.1: read right after "Show" (dialog order)
+		probSlice = Dialog.getNumber();
+		if (probSlice < 1) {
+			probSlice = 1;
+		}
+	} else {
+		probSlice = 1; // option unused by the 3D path
+	}
 	if (quantification == "Weka 3D_alpha") {
 		exclude3D = Dialog.getRadioButton();
 	} else {
@@ -2195,6 +2224,15 @@ if (settingsLoaded == 0) {
 	if (!valueInList(showOption, newArray("Masks", "Outlines", "Ellipses", "Overlay", "Count Masks", "Bare Outlines", "Nothing"))) showOption = "Masks";
 	exclude3D = readSetting("exclude_edges_3d");
 	if (exclude3D != "Yes" && exclude3D != "No") exclude3D = "Yes";
+	// v1.0.1: probability map slice (absent in v1.0.0 settings files = default 1)
+	probSliceSetting = readSetting("weka_slice");
+	probSlice = 1;
+	if (probSliceSetting != "") {
+		probSlice = parseInt(probSliceSetting);
+	}
+	if (probSlice < 1) {
+		probSlice = 1;
+	}
 	print("Weka settings loaded from file.");
 }
 
@@ -2219,7 +2257,7 @@ if (nbModels > 1) print("WARNING: several .model files in the pair folder, using
 if (nbArffs > 1) print("WARNING: several .arff files in the pair folder, using: " + dataChosen);
 modelPath = pairFolder + modelChosen;
 dataPath = pairFolder + dataChosen;
-print("Weka pair: " + pairChoose + " | classifier: " + modelChosen + " | data: " + dataChosen);
+print("Weka pair: " + pairChoose + " | classifier: " + modelChosen + " | data: " + dataChosen + " | probability map slice: " + probSlice);
 
 // Global summary table (accumulated over the whole batch)
 maxRows = 10000;
@@ -2490,7 +2528,19 @@ for (i = 0; i < numFile; i++) {
 			Ext.Manager3D_Close();
 			run("Close All");
 		} else {
-		setSlice(1);
+		// v1.0.1: probability map slice to quantify (the active window is the
+		// 8-bit probability map stack; the class order depends on the model)
+		probSliceRun = probSlice;
+		if (probSliceRun < 1) {
+			print("WARNING: probability map slice below 1 - using slice 1");
+			probSliceRun = 1;
+		}
+		if (probSliceRun > nSlices) {
+			print("WARNING: probability map slice " + probSliceRun + " exceeds the number of probability slices (" + nSlices + ") - using slice 1");
+			probSliceRun = 1;
+		}
+		print("Probability map slice quantified: " + probSliceRun + " / " + nSlices);
+		setSlice(probSliceRun);
 
 		// --- Threshold ---
 		if (thresholdChoice == "Auto") {
@@ -2935,6 +2985,7 @@ if (Dialog.getRadioButton() == "Yes") {
 	if (quantification == "Weka segmentation" || quantification == "Weka 3D_alpha") {
 		File.append("weka_folder=" + dirWekaRoot + "\n", settingsFile);
 		File.append("weka_pair=" + pairChoose + "\n", settingsFile);
+		File.append("weka_slice=" + probSlice + "\n", settingsFile);
 		File.append("threshold_type=" + thresholdChoice + "\n", settingsFile);
 		File.append("threshold_method=" + thresholdMethod + "\n", settingsFile);
 		File.append("exclude_edges_3d=" + exclude3D + "\n", settingsFile);
