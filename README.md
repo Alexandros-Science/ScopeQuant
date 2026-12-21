@@ -2,7 +2,7 @@
 
 Batch image-quantification workflow for microscopy, made of two components that work together:
 
-1. **`ScopeQuant_Workflow.ijm`** (v1.0) — an extensible ImageJ (Fiji) macro pipeline that performs batch pre-processing and quantification of microscopy images, with settings persistence and automatic archiving of previous runs (pre-processing modes).
+1. **`ScopeQuant_Workflow.ijm`** (v1.0.1) — an extensible ImageJ (Fiji) macro pipeline that performs batch pre-processing and quantification of microscopy images, with settings persistence and automatic archiving of previous runs (pre-processing modes).
 2. **`ScopeQuant_Summary.bas`** (v1.0) — an Excel VBA macro that scans one or more result folders, detects which data types are present, and consolidates everything into one consolidated Excel file (Summary + detail sheets) with optional zip archiving.
 
 Originally developed for autophagosome quantification (Weka-based object detection inside manually drawn cell ROIs), the workflow is generic: any "objects inside ROIs" analysis can be run by training your own model.
