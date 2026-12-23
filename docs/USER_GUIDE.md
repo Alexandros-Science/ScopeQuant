@@ -1,6 +1,6 @@
 # User Guide
 
-## Part 1 — ImageJ Workflow macro (`ScopeQuant_Workflow.ijm` v1.0.1)
+## Part 1 — ImageJ Workflow macro (`ScopeQuant_Workflow.ijm` v1.0.3)
 
 ![ScopeQuant Workflow overview](images/workflow_overview.svg)
 
@@ -72,7 +72,7 @@ Experiment name/
 
 ### Mode overview
 
-- **Manual ROI Drawing**: for each image, draw the ROIs (objects) on the channel of your choice; every channel has its ROI measured. Outputs: `ManualROIDrawing_<Channel>/` subfolders with `Base_<Channel>.tif` images, ROI archives `*_ManualROIDrawing.zip`, per-channel `table.xlsx` and a root recap `table.xlsx`.
+- **Manual ROI Drawing**: for each image, draw the ROIs (objects) on the channel of your choice; every channel has its ROI measured. Outputs: `ManualROIDrawing_<Channel>/` subfolders with `Base_<Channel>.tif` images, ROI archives `*_ManualROIDrawing.zip` (saved in every channel folder since v1.0.3, so any transferred channel carries its ROI), per-channel `table.xlsx` and a root recap `table.xlsx`. Several cells can be traced on one image: the Weka quantification applies the union of all the traced ROIs and attributes each detected object to its cell (the `Manual ROI` Excel column).
    ![Manual ROI Drawing flow](images/manual_roi_drawing.svg)
    *Manual ROI Drawing: draw the ROIs on each image; every channel is exported per ROI.*
 - **Weka training**: opens each image of a chosen folder in the Trainable Weka GUI; you annotate, then the macro saves a model/data pair (`classifier.model` + `data.arff` in a subfolder named after the pair). Training is validated by observation and cross-validation, launched in the Weka Explorer.
@@ -81,7 +81,7 @@ Experiment name/
 - **Image review**: opens each image so you can adjust display; extracts microscope metadata (device, objective, channels, exposure, intensity; calibrated on ZEN/CZI, MetaMorph/ND and Leica/LIF) into `ImageReview_Observations.xlsx`, where you can write your observations, and captures the brightness/contrast used for your image into `ImageReview_BC.xlsx` (warning: keep every image open — the B/C values are saved only after all images have been reviewed and you click the final OK; the last brightness/contrast values set on each image are the ones saved, and there is no need to click Apply).
    ![Image review flow](images/image_review.svg)
    *Image review: adjust each image; metadata, observations and brightness/contrast are written to two Excel files.*
-- **Weka segmentation (2D)**: choose a model/data **pair** (each subfolder of the Weka folder must contain one `.model` and one `.arff`), the **probability map slice** carrying the class of interest (the class order depends on the trained model; check a saved `<base>_Probability maps.tif` or the TWS window if unsure), threshold mode (auto with method, or manual per image), Analyze Particles (min/max size and circularity) and display. Outputs: per-image `Results_ROI_<base>.xlsx` (File, Roi, Area, Mean, Min, Max, threshold and Weka info), a batch recap `GlobalTable.xlsx`, and for each image: `<base>_Probability maps.tif` (the segmentation result), `<base>_ResultRoiIn.tif` (original image with the ROIs in yellow and their number), `<base>_ResultRoiOut.tif` (original image with the ROIs in yellow, without numbers) and `<base>_CountSummary.tif` (the ROIs drawn in white).
+- **Weka segmentation (2D)**: choose a model/data **pair** (each subfolder of the Weka folder must contain one `.model` and one `.arff`), the **probability map slice** carrying the class of interest (the class order depends on the trained model; check a saved `<base>_Probability maps.tif` or the TWS window if unsure), threshold mode (auto with method, or manual per image), Analyze Particles (min/max size and circularity) and display. Outputs: per-image `Results_ROI_<base>.xlsx` (File, Roi, Manual ROI, Area, Mean, Min, Max, threshold and Weka info), a batch recap `GlobalTable.xlsx` (same columns), and for each image: `<base>_Probability maps.tif` (the segmentation result), `<base>_ResultRoiIn.tif` (original image with the ROIs in yellow and their number), `<base>_ResultRoiOut.tif` (original image with the ROIs in yellow, without numbers) and `<base>_CountSummary.tif` (the ROIs drawn in white).
    ![Weka segmentation flow](images/weka_segmentation.svg)
    *Weka segmentation (2D): threshold + Analyze Particles on each ROI; per-image and batch Excel tables.*
 - **Weka 3D_alpha**: 3D object segmentation and measurements (volume, nearest-neighbour distances) into `GlobalTable3D.xlsx` and per-image CSV/ZIP outputs. **Alpha status, not yet validated.**
@@ -96,7 +96,7 @@ Experiment name/
 - A documented example of the settings file is provided at the repository root: `settings_template.txt`.
 - Dialogs that depend on the images themselves (channel selection, ROI drawing, manual thresholds) are never restored.
 
-## Part 2 — Excel Summary macro (`ScopeQuant_Summary` v1.0)
+## Part 2 — Excel Summary macro (`ScopeQuant_Summary` v1.0.1)
 
 ![Excel summary flow](images/excel_summary.svg)
 *ScopeQuant_Summary: select folders; the data detected in them drives the Parameters sheet and the Excel summary.*
@@ -112,7 +112,7 @@ Experiment name/
 3. Configure the **Parameters** sheet:
    - Summary columns to include and their order (catalogue of computed metrics, plus dynamic columns such as `Weka: <column name>` with optional `(sum)`, `(first)`, `(min)`, `(max)` modifiers).
    - Detail sheets per data type, Total/Average rows, Input_folder cell merging.
-4. The macro generates `GlobalResultsTable_<yyyy-mm-dd~hhmm>.xlsx` with a **Summary** sheet, optional detail sheets (filterable), and proposes a **zip archive** of each raw-data folder, launched directly (no command window, no temporary files).
+4. The macro generates `GlobalResultsTable_<yyyy-mm-dd~hhmm>.xlsx` with a **Summary** sheet, optional detail sheets (filterable), and proposes a **zip archive** of each raw-data folder, launched directly (no command window, no temporary files). When the Weka GlobalTable carries a `Manual ROI` column, the Summary adds a fixed `Manual ROI` column: image rows are labelled `All ROI` (several traced cells) or with the cell number (single cell), and multi-cell images get one extra row per cell with its own objects, areas, intensity and density (the Sum/Mean synthesis rows ignore these ventilation rows and skip the Manual ROI, intensity and threshold columns).
 5. Save your configuration as a **template** to reload it later.
 
 Notes: French answers `Oui`/`Non` are still accepted in dialogs; the `Parameters` sheet lives in the Excel file that contains the VBA module.

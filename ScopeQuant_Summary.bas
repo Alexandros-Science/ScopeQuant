@@ -3,11 +3,19 @@ Attribute VB_Name = "ScopeQuant_Summary"
 Option Explicit
 
 ' =====================================================================================
-'  ScopeQuant Summary  -  v1.0 (December 2026) 
+'  ScopeQuant Summary  -  v1.0.1 (December 2026) 
 '
 '  DETECTED DATA TYPES (all optional, per selected folder):
 '    - Weka 2D           : GlobalTable.xlsx (legacy tableauGlobal.xlsx)
-'                          -> "Object detection" detail sheet
+'                          -> "Object detection" detail sheet; since v1.0.1
+'                          the Summary carries a fixed "Manual ROI" column
+'                          (inserted only when at least one image has a
+'                          traced cell):
+'                          image rows are labelled "All ROI" (several traced
+'                          cells) or with the cell number (single cell),
+'                          and multi-cell images get one extra ventilation
+'                          row per cell (per-cell objects, areas, intensity
+'                          and density); Total/Average ignore these rows
 '    - Weka 3D           : GlobalTable3D.xlsx (legacy tableauGlobal3D.xlsx)
 '                          -> "Weka 3D" detail sheet
 '    - Manual ROI drawing: table.xlsx (legacy tableau.xlsx) in the
@@ -36,7 +44,7 @@ Option Explicit
 '      Weka, Manual ROI Drawing, Size measurement, Weka 3D or Image
 '      review (mean by default; modifiers (sum), (first), (min), (max);
 '      French (somme), (première) and legacy "Detourage:" also accepted)
-'    - optional Total (sum) and Average rows at the bottom of the summary
+'    - optional Sum (total) and Mean (average) rows at the bottom of the summary
 '    - parameter templates: saved after a generation, listed and reloaded
 '      at launch (folder Settings_Templates next to this workbook;
 '      legacy Reglages_Bilan also read)
@@ -53,6 +61,9 @@ Private mEmptyFolders As Collection  ' folders without GlobalTable.xlsx
 Private mWeka As Collection          ' per folder: Array(rng, headerRow, dictCols, names, folder)
 Private mRoiDrawing As Collection           ' per manual ROI drawing file: same structure
 Private mWeka3D As Collection         ' per folder: Weka 3D batch table (GlobalTable3D.xlsx)
+Private mWekaCells As Object          ' v1.0.1: key folder|base|cell -> Array(nb, areaSum, areaNb, meanSum, meanNb, minInt, maxInt)
+Private mWekaCellKeys As Collection   ' v1.0.1: ordered keys of mWekaCells
+Private mRoiCellArea As Object        ' v1.0.1: key folder|drawingBase|cell -> area of that traced ROI
 Private mSize As Collection           ' per folder: size measurement recap (Measurements_Recap.xlsx)
 Private mReview As Collection        ' per folder: image review observations
 Private mReviewBC As Collection      ' per folder: image review B/C
@@ -290,6 +301,9 @@ Private Sub ScanAllFolders()
     Set mWeka = New Collection
     Set mRoiDrawing = New Collection
     Set mWeka3D = New Collection
+    Set mWekaCells = CreateObject("Scripting.Dictionary")
+    Set mWekaCellKeys = New Collection
+    Set mRoiCellArea = CreateObject("Scripting.Dictionary")
     Set mSize = New Collection
     Set mReview = New Collection
     Set mReviewBC = New Collection
@@ -538,6 +552,8 @@ Private Sub AggregateWeka(rng As Variant, headerRow As Long, dictCols As Object,
     Dim d As Object
     Dim v As Variant
     Dim roiText As String
+    Dim cellIdx As Long, cellKey As String
+    Dim cellArr As Variant
 
     If Not IsArray(rng) Then Exit Sub
     If Not dictCols.Exists("file") Then Exit Sub
@@ -556,11 +572,35 @@ Private Sub AggregateWeka(rng As Variant, headerRow As Long, dictCols As Object,
                 End If
                 If RoiNumber(roiText) >= 1 Then
                     d("count") = d("count") + 1
+                    ' v1.0.1: Manual ROI column (index of the traced cell, 0 = none)
+                    cellIdx = 0
+                    If dictCols.Exists("manual roi") Then
+                        v = CellValue(rng, r, dictCols, "manual roi")
+                        If IsNumeric(v) Then cellIdx = CLng(v)
+                        If cellIdx < 0 Then cellIdx = 0
+                    End If
+                    cellKey = folderIdx & "|" & base & "|" & cellIdx
+                    If mWekaCells.Exists(cellKey) Then
+                        cellArr = mWekaCells(cellKey)
+                    Else
+                        ReDim cellArr(0 To 6)
+                        cellArr(0) = 0#: cellArr(1) = 0#: cellArr(2) = 0
+                        cellArr(3) = 0#: cellArr(4) = 0
+                        cellArr(5) = Empty: cellArr(6) = Empty
+                        mWekaCells.Add cellKey, cellArr
+                        mWekaCellKeys.Add cellKey
+                    End If
+                    cellArr(0) = cellArr(0) + 1
+                    mWekaCells(cellKey) = cellArr
                     If dictCols.Exists("area") Then
                         v = rng(r, dictCols("area"))
                         If IsNumeric(v) Then
                             d("sumArea") = d("sumArea") + CDbl(v)
                             d("countArea") = d("countArea") + 1
+                            cellArr = mWekaCells(cellKey)
+                            cellArr(1) = cellArr(1) + CDbl(v)
+                            cellArr(2) = cellArr(2) + 1
+                            mWekaCells(cellKey) = cellArr
                         End If
                     End If
                     If dictCols.Exists("mean") Then
@@ -568,6 +608,10 @@ Private Sub AggregateWeka(rng As Variant, headerRow As Long, dictCols As Object,
                         If IsNumeric(v) Then
                             d("sumMean") = d("sumMean") + CDbl(v)
                             d("countMean") = d("countMean") + 1
+                            cellArr = mWekaCells(cellKey)
+                            cellArr(3) = cellArr(3) + CDbl(v)
+                            cellArr(4) = cellArr(4) + 1
+                            mWekaCells(cellKey) = cellArr
                         End If
                     End If
                     If dictCols.Exists("min") Then
@@ -578,6 +622,13 @@ Private Sub AggregateWeka(rng As Variant, headerRow As Long, dictCols As Object,
                             ElseIf CDbl(v) < CDbl(d("minInt")) Then
                                 d("minInt") = CDbl(v)
                             End If
+                            cellArr = mWekaCells(cellKey)
+                            If IsEmpty(cellArr(5)) Then
+                                cellArr(5) = CDbl(v)
+                            ElseIf CDbl(v) < CDbl(cellArr(5)) Then
+                                cellArr(5) = CDbl(v)
+                            End If
+                            mWekaCells(cellKey) = cellArr
                         End If
                     End If
                     If dictCols.Exists("max") Then
@@ -588,6 +639,13 @@ Private Sub AggregateWeka(rng As Variant, headerRow As Long, dictCols As Object,
                             ElseIf CDbl(v) > CDbl(d("maxInt")) Then
                                 d("maxInt") = CDbl(v)
                             End If
+                            cellArr = mWekaCells(cellKey)
+                            If IsEmpty(cellArr(6)) Then
+                                cellArr(6) = CDbl(v)
+                            ElseIf CDbl(v) > CDbl(cellArr(6)) Then
+                                cellArr(6) = CDbl(v)
+                            End If
+                            mWekaCells(cellKey) = cellArr
                         End If
                     End If
                 End If
@@ -617,6 +675,7 @@ Private Sub AggregateRoiDrawing(rng As Variant, headerRow As Long, dictCols As O
     Dim roi As String, roiKey As String
     Dim v As Variant
     Dim areaVal As Double
+    Dim roiCellKey As String
 
     If Not IsArray(rng) Then Exit Sub
     If Not dictCols.Exists("file") Then Exit Sub
@@ -634,6 +693,12 @@ Private Sub AggregateRoiDrawing(rng As Variant, headerRow As Long, dictCols As O
                         dictSeenRois.Add roiKey, 1
                         v = CellValue(rng, r, dictCols, "area")
                         If IsNumeric(v) Then areaVal = CDbl(v) Else areaVal = 0
+                        ' v1.0.1: per-ROI area (per-cell ventilation rows of the
+                        ' summary); keyed by the drawing source base
+                        roiCellKey = folderIdx & "|" & base & "|" & CLng(RoiNumber(roi))
+                        If Not mRoiCellArea.Exists(roiCellKey) Then
+                            mRoiCellArea.Add roiCellKey, areaVal
+                        End If
                         If dictAreas.Exists(base) Then
                             dictAreas(base) = dictAreas(base) + areaVal
                         Else
@@ -689,6 +754,173 @@ Private Function RegisterImage(folderIdx As Long, base As String) As Object
         mImageKeys.Add key
     End If
     Set RegisterImage = d
+End Function
+
+' -------------------------------------------------------------------------------------
+'  v1.0.1: columns ignored by the Sum/Mean synthesis rows: Series #, Manual ROI
+' (labels), Objects Mean/Min/Max Intensity and Thr Min/Max (averaging or
+' summing them has no meaning).
+' -------------------------------------------------------------------------------------
+Private Function SynthSkip(colKey As String) As Boolean
+    Select Case LCase$(colKey)
+        Case "series", "manualroi", "objmeanint", "objminint", "objmaxint", "thrmin", "thrmax"
+            SynthSkip = True
+        Case Else
+            SynthSkip = False
+    End Select
+End Function
+
+' -------------------------------------------------------------------------------------
+'  v1.0.1: value of one Summary column on a per-cell ventilation row.
+'  Identity and image-level Weka info are inherited from the image row;
+'  the per-cell columns come from the Weka "Manual ROI" accumulation and
+'  from the per-ROI areas of the manual ROI drawing table; every other
+'  column (B/C, size measurement, image review...) stays empty.
+' -------------------------------------------------------------------------------------
+Private Function VentValue(colKey As String, key As String, folderIdx As Long, cellIdx As Long) As Variant
+    Dim base As String, sourceBase As String
+    Dim ck As String
+    Dim areaVal As Variant
+    ck = LCase$(colKey)
+    VentValue = Empty
+    base = Mid$(key, InStr(key, "|") + 1)
+    Select Case ck
+        Case "manualroi"
+            VentValue = CStr(cellIdx)
+        Case "inputfolder"
+            VentValue = mFolderNames(CStr(mFolders(folderIdx)))
+        Case "file"
+            FindArea base, mAreasPerFolder(folderIdx), sourceBase
+            VentValue = sourceBase
+        Case "objectcount"
+            VentValue = WekaCellStat(folderIdx, base, cellIdx, "count")
+        Case "objtotalarea"
+            VentValue = WekaCellStat(folderIdx, base, cellIdx, "areasum")
+        Case "objmeanarea"
+            VentValue = WekaCellStat(folderIdx, base, cellIdx, "areamean")
+        Case "objmeanint"
+            VentValue = WekaCellStat(folderIdx, base, cellIdx, "meanint")
+        Case "objminint"
+            VentValue = WekaCellStat(folderIdx, base, cellIdx, "minint")
+        Case "objmaxint"
+            VentValue = WekaCellStat(folderIdx, base, cellIdx, "maxint")
+        Case "cellarea", "density"
+            areaVal = CellAreaFor(folderIdx, base, cellIdx)
+            If ck = "cellarea" Then
+                VentValue = areaVal
+            ElseIf IsNumeric(areaVal) And CDbl(areaVal) > 0 Then
+                VentValue = WekaCellStat(folderIdx, base, cellIdx, "count") / CDbl(areaVal) * 1000
+            End If
+        Case "thrmethod", "thrmin", "thrmax", "wekapair", "wekamodel", "wekadata", "wekaversion"
+            VentValue = SummaryValue(colKey, key, mImages(key), folderIdx, 0)
+    End Select
+End Function
+
+' -------------------------------------------------------------------------------------
+'  v1.0.1: one Weka statistic of one cell of one image.
+' -------------------------------------------------------------------------------------
+Private Function WekaCellStat(folderIdx As Long, base As String, cellIdx As Long, stat As String) As Variant
+    Dim k As String
+    Dim a As Variant
+    WekaCellStat = Empty
+    k = folderIdx & "|" & base & "|" & cellIdx
+    If stat = "count" Then
+        If mWekaCells.Exists(k) Then WekaCellStat = mWekaCells(k)(0) Else WekaCellStat = 0
+        Exit Function
+    End If
+    If Not mWekaCells.Exists(k) Then Exit Function
+    a = mWekaCells(k)
+    Select Case stat
+        Case "areasum"
+            If a(2) > 0 Then WekaCellStat = a(1)
+        Case "areamean"
+            If a(2) > 0 Then WekaCellStat = a(1) / a(2)
+        Case "meanint"
+            If a(4) > 0 Then WekaCellStat = a(3) / a(4)
+        Case "minint"
+            If Not IsEmpty(a(5)) Then WekaCellStat = a(5)
+        Case "maxint"
+            If Not IsEmpty(a(6)) Then WekaCellStat = a(6)
+    End Select
+End Function
+
+' -------------------------------------------------------------------------------------
+'  v1.0.1: area of one traced cell, from the per-ROI areas of the manual
+'  ROI drawing table (resolved through the source base of the image).
+' -------------------------------------------------------------------------------------
+Private Function CellAreaFor(folderIdx As Long, base As String, cellIdx As Long) As Variant
+    Dim sourceBase As String
+    CellAreaFor = Empty
+    FindArea base, mAreasPerFolder(folderIdx), sourceBase
+    If mRoiCellArea.Exists(folderIdx & "|" & sourceBase & "|" & cellIdx) Then
+        CellAreaFor = mRoiCellArea(folderIdx & "|" & sourceBase & "|" & cellIdx)
+    End If
+End Function
+
+' -------------------------------------------------------------------------------------
+'  v1.0.1: traced cells of one image = union of the cell indices seen in the
+'  Weka "Manual ROI" accumulation and of the unique ROIs of the manual ROI
+'  drawing table (through the source base). Returns the count and fills
+'  arrCells() sorted ascending.
+' -------------------------------------------------------------------------------------
+Private Function CellsForImage(folderIdx As Long, base As String, ByRef arrCells() As Long) As Long
+    Dim dict As Object
+    Dim kv As Variant
+    Dim k As String
+    Dim p1 As Long, p2 As Long
+    Dim cellIdx As Long
+    Dim sourceBase As String
+    Dim n As Long, i As Long, j As Long, tmpc As Long
+    Set dict = CreateObject("Scripting.Dictionary")
+    For Each kv In mWekaCells.Keys
+        k = CStr(kv)
+        If Left$(k, InStr(k, "|")) = folderIdx & "|" Then
+            p1 = InStr(k, "|") + 1
+            p2 = InStrRev(k, "|")
+            If Mid$(k, p1, p2 - p1) = base Then
+                cellIdx = CLng(Mid$(k, p2 + 1))
+                If cellIdx >= 1 Then
+                    If Not dict.Exists(cellIdx) Then dict.Add cellIdx, 1
+                End If
+            End If
+        End If
+    Next kv
+    FindArea base, mAreasPerFolder(folderIdx), sourceBase
+    For Each kv In mRoiCellArea.Keys
+        k = CStr(kv)
+        If Left$(k, InStr(k, "|")) = folderIdx & "|" Then
+            p1 = InStr(k, "|") + 1
+            p2 = InStrRev(k, "|")
+            If Mid$(k, p1, p2 - p1) = sourceBase Then
+                cellIdx = CLng(Mid$(k, p2 + 1))
+                If cellIdx >= 1 Then
+                    If Not dict.Exists(cellIdx) Then dict.Add cellIdx, 1
+                End If
+            End If
+        End If
+    Next kv
+    n = dict.Count
+    CellsForImage = n
+    If n = 0 Then Exit Function
+    ReDim arrCells(1 To n)
+    i = 0
+    For Each kv In dict.Keys
+        i = i + 1
+        arrCells(i) = CLng(kv)
+    Next kv
+    For i = 2 To n
+        tmpc = arrCells(i)
+        j = i - 1
+        Do While j >= 1
+            If arrCells(j) > tmpc Then
+                arrCells(j + 1) = arrCells(j)
+                j = j - 1
+            Else
+                Exit Do
+            End If
+        Loop
+        arrCells(j + 1) = tmpc
+    Next i
 End Function
 
 ' -------------------------------------------------------------------------------------
@@ -947,7 +1179,7 @@ Private Function ColumnCatalog() As Collection
     c.Add Array("inputFolder", "Input_folder", "-", "No", "Source data folder (multi-folder)")
     c.Add Array("cellArea", "Area", "Manual ROI Drawing", "Yes", "Cell area (sum of unique ROIs)")
     c.Add Array("cellMeanInt", "Mean Intensity", "Manual ROI Drawing", "No", "Mean intensity (ROI x slices)")
-    c.Add Array("objectCount", "Number of autophagosomes", "Weka", "Yes", "Number of detected objects (0 if none)")
+    c.Add Array("objectCount", "Number of Objects", "Weka", "Yes", "Number of detected objects (0 if none)")
     c.Add Array("objMeanArea", "Objects Mean Area", "Weka", "No", "Mean area of the objects")
     c.Add Array("objTotalArea", "Objects Total Area", "Weka", "No", "Sum of the object areas")
     c.Add Array("objMeanInt", "Objects Mean Intensity", "Weka", "No", "Mean intensity (Mean) of the objects")
@@ -960,7 +1192,7 @@ Private Function ColumnCatalog() As Collection
     c.Add Array("wekaModel", "Weka Model", "Weka", "No", "Model file .model")
     c.Add Array("wekaData", "Weka Data", "Weka", "No", "Data file .arff")
     c.Add Array("wekaVersion", "Weka Version", "Weka", "No", "TWS plugin version")
-    c.Add Array("density", "1000 µm²", "Weka+Manual ROI Drawing", "Yes", "Objects per 1000 µm²: Objects / Area x 1000")
+    c.Add Array("density", "Objects per 1000 µm²", "Weka+Manual ROI Drawing", "Yes", "Objects per 1000 µm²: Objects / Area x 1000")
     c.Add Array("sizeNb", "Measured lines", "Size measurement", "Yes", "Number of measured lines per image")
     c.Add Array("sizeMean", "Length", "Size measurement", "Yes", "Measured length (mean if several lines per image)")
     c.Add Array("sizeUnit", "Unit", "Size measurement", "No", "Length unit of the images")
@@ -1281,9 +1513,9 @@ Private Sub BuildParametersSheet()
     ws.Range("B11").Value = IIf(mSize.Count > 0, "Yes", "No")
     ws.Range("A12").Value = "'Image review' + 'B-C' sheets (observations + brightness/contrast):"
     ws.Range("B12").Value = IIf(mReview.Count > 0 Or mReviewBC.Count > 0, "Yes", "No")
-    ws.Range("A13").Value = "Total row (sum) at the bottom of the summary:"
+    ws.Range("A13").Value = "Sum row (total) at the bottom of the summary:"
     ws.Range("B13").Value = "Yes"
-    ws.Range("A14").Value = "Average row at the bottom of the summary:"
+    ws.Range("A14").Value = "Mean row (average) at the bottom of the summary:"
     ws.Range("B14").Value = "Yes"
     ws.Range("A15").Value = "Merge Input_folder cells (No = easier sorting/filtering):"
     ws.Range("B15").Value = "Yes"
@@ -1494,19 +1726,80 @@ Private Function GenerateWorkbook(columns As Collection, objectsSheet As Boolean
     Dim sumVal As Double, numCount As Long
     Dim y As Long
     Dim baseName As String, k As Long
+    Dim ck As String, insPos As Long
+    Dim hasCells As Boolean
+    Dim nc As Long, cellTot As Long, rr As Long
+    Dim imgCellNb() As Long
+    Dim imgCellArr As Variant
+    Dim arrTmp() As Long
+    Dim ventRow() As Boolean
 
     Set wb = Workbooks.Add(xlWBATWorksheet)      ' new workbook with one sheet
     Set wsSummary = wb.Worksheets(1)
     wsSummary.Name = "Summary"
 
-    rowCount = mImageKeys.Count
-    colCount = columns.Count
+    ' ---------- v1.0.1: per-cell ventilation plan (Manual ROI) ----------
+    ' Cells of each image = union of the "Manual ROI" indices seen in the
+    ' Weka table and of the unique ROIs of the manual ROI drawing table.
+    ' Images with >= 2 cells get one ventilation row per cell under their
+    ' image row; images with exactly 1 cell are labelled with its number.
+    ReDim imgCellNb(1 To mImageKeys.Count)
+    ReDim imgCellArr(1 To mImageKeys.Count)
+    cellTot = 0
+    For i = 1 To mImageKeys.Count
+        key = CStr(mImageKeys(i))
+        folderIdx = CLng(Left$(key, InStr(key, "|") - 1))
+        baseName = Mid$(key, InStr(key, "|") + 1)
+        nc = CellsForImage(folderIdx, baseName, arrTmp)
+        imgCellNb(i) = nc
+        If nc > 0 Then
+            imgCellArr(i) = arrTmp
+            If nc >= 2 Then cellTot = cellTot + nc
+        Else
+            imgCellArr(i) = Empty
+        End If
+    Next i
+
+    rowCount = mImageKeys.Count + cellTot
+    ' v1.0.1: the fixed "Manual ROI" column is only inserted when at least
+    ' one image has a traced cell (an Image review / size measurement only
+    ' dataset keeps its original column set)
+    hasCells = False
+    For i = 1 To mImageKeys.Count
+        If imgCellNb(i) >= 1 Then hasCells = True
+    Next i
+    If hasCells Then colCount = columns.Count + 1 Else colCount = columns.Count
     ReDim colKeys(1 To colCount)
+    ReDim ventRow(1 To rowCount)
     ReDim tbl(1 To rowCount, 1 To colCount)
 
+    ' forced insertion of the "Manual ROI" column after "File" (or first)
+    insPos = 0
+    For j = 1 To columns.Count
+        ck = LCase$(CStr(columns(j)))
+        If ck = "file" Then
+            insPos = j + 1
+        ElseIf ck = "inputfolder" And insPos = 0 Then
+            insPos = j + 1
+        End If
+    Next j
+    If insPos = 0 Then insPos = 1
     For j = 1 To colCount
-        colKeys(j) = CStr(columns(j))
-        wsSummary.Cells(1, j).Value = DisplayName(colKeys(j))
+        If hasCells And j = insPos Then
+            colKeys(j) = "manualroi"
+        ElseIf hasCells And j > insPos Then
+            colKeys(j) = CStr(columns(j - 1))
+        Else
+            colKeys(j) = CStr(columns(j))
+        End If
+    Next j
+
+    For j = 1 To colCount
+        If colKeys(j) = "manualroi" Then
+            wsSummary.Cells(1, j).Value = "Manual ROI"
+        Else
+            wsSummary.Cells(1, j).Value = DisplayName(colKeys(j))
+        End If
     Next j
 
     ' preparation of the dynamic columns (one pass per column)
@@ -1515,51 +1808,78 @@ Private Function GenerateWorkbook(columns As Collection, objectsSheet As Boolean
         If Left$(colKeys(j), 4) = "DYN|" Then PrepareDynamic colKeys(j)
     Next j
 
-    For i = 1 To rowCount
+    rr = 0
+    For i = 1 To mImageKeys.Count
         key = CStr(mImageKeys(i))
         folderIdx = CLng(Left$(key, InStr(key, "|") - 1))
         Set d = mImages(key)
+        rr = rr + 1
         For j = 1 To colCount
-            tbl(i, j) = SummaryValue(colKeys(j), key, d, folderIdx, i)
+            If colKeys(j) = "manualroi" Then
+                If imgCellNb(i) = 1 Then
+                    tbl(rr, j) = CStr(imgCellArr(i)(1))
+                ElseIf imgCellNb(i) >= 2 Then
+                    tbl(rr, j) = "All ROI"
+                Else
+                    tbl(rr, j) = Empty
+                End If
+            Else
+                tbl(rr, j) = SummaryValue(colKeys(j), key, d, folderIdx, i)
+            End If
         Next j
+        ' v1.0.1: one ventilation row per cell under multi-cell images
+        If imgCellNb(i) >= 2 Then
+            For k = 1 To imgCellNb(i)
+                rr = rr + 1
+                ventRow(rr) = True
+                For j = 1 To colCount
+                    tbl(rr, j) = VentValue(colKeys(j), key, folderIdx, CLng(imgCellArr(i)(k)))
+                Next j
+            Next k
+        End If
     Next i
 
     wsSummary.Range(wsSummary.Cells(2, 1), wsSummary.Cells(rowCount + 1, colCount)).Value = tbl
 
-    ' ---------- synthesis rows (Total / Average) ----------
-    ' only numeric columns are summed (Series # excluded)
+    ' ---------- synthesis rows (Sum / Mean) ----------
+    ' only numeric columns are summed (Series # excluded); v1.0.1: the
+    ' per-cell ventilation rows are skipped (no double counting)
     If totalRow Then
         y = rowCount + 2
         For j = 1 To colCount
-            If colKeys(j) <> "series" Then
+            If Not SynthSkip(colKeys(j)) Then
                 sumVal = 0: numCount = 0
                 For i = 1 To rowCount
-                    If IsNumeric(tbl(i, j)) And Not IsEmpty(tbl(i, j)) Then
-                        sumVal = sumVal + CDbl(tbl(i, j))
-                        numCount = numCount + 1
+                    If Not ventRow(i) Then
+                        If IsNumeric(tbl(i, j)) And Not IsEmpty(tbl(i, j)) Then
+                            sumVal = sumVal + CDbl(tbl(i, j))
+                            numCount = numCount + 1
+                        End If
                     End If
                 Next i
                 If numCount > 0 Then wsSummary.Cells(y, j).Value = sumVal
             End If
         Next j
-        wsSummary.Cells(y, 1).Value = "Total"
+        wsSummary.Cells(y, 1).Value = "Sum"
         wsSummary.Range(wsSummary.Cells(y, 1), wsSummary.Cells(y, colCount)).Font.Bold = True
     End If
     If averageRow Then
         y = rowCount + 2 + IIf(totalRow, 1, 0)
         For j = 1 To colCount
-            If colKeys(j) <> "series" Then
+            If Not SynthSkip(colKeys(j)) Then
                 sumVal = 0: numCount = 0
                 For i = 1 To rowCount
-                    If IsNumeric(tbl(i, j)) And Not IsEmpty(tbl(i, j)) Then
-                        sumVal = sumVal + CDbl(tbl(i, j))
-                        numCount = numCount + 1
+                    If Not ventRow(i) Then
+                        If IsNumeric(tbl(i, j)) And Not IsEmpty(tbl(i, j)) Then
+                            sumVal = sumVal + CDbl(tbl(i, j))
+                            numCount = numCount + 1
+                        End If
                     End If
                 Next i
                 If numCount > 0 Then wsSummary.Cells(y, j).Value = sumVal / numCount
             End If
         Next j
-        wsSummary.Cells(y, 1).Value = "Average"
+        wsSummary.Cells(y, 1).Value = "Mean"
         wsSummary.Range(wsSummary.Cells(y, 1), wsSummary.Cells(y, colCount)).Font.Bold = True
     End If
 

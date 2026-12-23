@@ -2,8 +2,8 @@
 
 Batch image-quantification workflow for microscopy, made of two components that work together:
 
-1. **`ScopeQuant_Workflow.ijm`** (v1.0.1) — an extensible ImageJ (Fiji) macro pipeline that performs batch pre-processing and quantification of microscopy images, with settings persistence and automatic archiving of previous runs (pre-processing modes).
-2. **`ScopeQuant_Summary.bas`** (v1.0) — an Excel VBA macro that scans one or more result folders, detects which data types are present, and consolidates everything into one consolidated Excel file (Summary + detail sheets) with optional zip archiving.
+1. **`ScopeQuant_Workflow.ijm`** (v1.0.3) — an extensible ImageJ (Fiji) macro pipeline that performs batch pre-processing and quantification of microscopy images, with settings persistence and automatic archiving of previous runs (pre-processing modes).
+2. **`ScopeQuant_Summary.bas`** (v1.0.1) — an Excel VBA macro that scans one or more result folders, detects which data types are present, and consolidates everything into one consolidated Excel file (Summary + detail sheets) with optional zip archiving.
 
 Originally developed for autophagosome quantification (Weka-based object detection inside manually drawn cell ROIs), the workflow is generic: any "objects inside ROIs" analysis can be run by training your own model.
 
@@ -99,7 +99,7 @@ Tested environment: **Windows**, ImageJ 1.54p (Java 1.8.0_322, 64-bit).
 
 Validated by the author's tests (December 2026): Manual ROI Drawing, Weka 2D segmentation, Weka training, Image review on CZI files, settings save/load, English UI.
 
-ScopeQuant v1.0.1 replaces the internal versions used during method development, with identical quantification algorithms (differences limited to dialog interface and output file naming).
+ScopeQuant v1.0.3 replaces the internal versions used during method development, with identical quantification algorithms (differences limited to dialog interface and output file naming).
 
 **Reproducibility note:** object counts can vary by a few detections between ImageJ/Fiji versions (tested between ImageJ 1.54f of 2023-08-01 and the latest 1.54p, updated 2026-12-16): the automatic threshold step (Intermodes) applied to the probability map can yield a slightly different threshold value between versions, which changes the binary mask. For longitudinal studies, keep the same version as the documented one (ImageJ 1.54p).
 

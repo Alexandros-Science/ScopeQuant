@@ -1,5 +1,22 @@
 // =====================================================================
-// ScopeQuant Workflow - v1.0.1
+// ScopeQuant Workflow - v1.0.3
+// v1.0.3: (1) Manual ROI Drawing: the ROI zip is now saved in EVERY saved
+//         channel folder (transferring any channel carries its ROI);
+//         (2) automatic archival also moves the previous-transfer channel
+//         images at the output root ("<X>_<Channel>.tif" with a sibling
+//         "<X>_ManualROIDrawing.zip"); user-placed images stay untouched;
+//         (3) Weka segmentation: the Clear Outside now uses the UNION of all
+//         the traced ROIs of the zip (multi-cell images), the traced cell
+//         ROIs are purged from the ROI manager before Analyze Particles
+//         (they used to be counted as objects), and each detected object
+//         gets a new "Manual ROI" Excel column (index of its traced cell,
+//         0 = no traced ROI) in Results_ROI_<base>.xlsx and GlobalTable.xlsx.
+// v1.0.2: FIX (Manual ROI Drawing + Weka segmentation): the ROI zip used for
+//         the Clear Outside of the probability map is saved under the original
+//         image name while the transferred image carries a channel suffix
+//         ("<base>_<Channel>.tif"), so it was never found and the quantification
+//         ran outside the traced ROI. The zip lookup now falls back to a prefix
+//         match; existing channel folders work unchanged.
 // v1.0.1: NEW "Probability map slice to quantify" option (Weka segmentation
 //         dialog + weka_slice settings key): the class order of the TWS
 //         probability map stack depends on the trained model, so the slice
@@ -836,9 +853,27 @@ if (preProcessing == "Manual ROI Drawing" || preProcessing == "Weka training" ||
 // for the quantification and the Excel summary).
 if (preProcessing != "None") {
 fileList = getFileList(dirOutput);
+// v1.0.3 (option B): channel images transferred to the root by a previous run
+// ("<X>_<Channel>.tif") are archived too when their ROI zip
+// "<X>_ManualROIDrawing.zip" is present in the same folder: they are
+// recognizable previous-transfer copies, user-placed images stay untouched.
+transferCopy = newArray(lengthOf(fileList));
+for (i = 0; i < lengthOf(fileList); i++) {
+    transferCopy[i] = false;
+    if (endsWith(toLowerCase(fileList[i]), ".tif")) {
+        for (j = 0; j < lengthOf(fileList); j++) {
+            if (endsWith(toLowerCase(fileList[j]), "_manualroidrawing.zip")) {
+                archZipBase = substring(fileList[j], 0, lengthOf(fileList[j]) - lengthOf("_ManualROIDrawing.zip"));
+                if (startsWith(fileList[i], archZipBase + "_")) {
+                    transferCopy[i] = true;
+                }
+            }
+        }
+    }
+}
 nbToArchive = 0;
 for (i = 0; i < lengthOf(fileList); i++) {
-    if (isWorkflowOutput(fileList[i])) nbToArchive = nbToArchive + 1;
+    if (isWorkflowOutput(fileList[i]) || transferCopy[i]) nbToArchive = nbToArchive + 1;
 }
 if (nbToArchive == 0) {
     print("Output folder clean: nothing to archive.");
@@ -877,7 +912,7 @@ if (nbToArchive == 0) {
     nbArchived = 0;
     nbFailed = 0;
     for (i = 0; i < lengthOf(fileList); i++) {
-        if (isWorkflowOutput(fileList[i])) {
+        if (isWorkflowOutput(fileList[i]) || transferCopy[i]) {
             archSrcName = fileList[i];
             archDstName = archSrcName;
             if (endsWith(archDstName, "/")) archDstName = substring(archDstName, 0, lengthOf(archDstName) - 1);
@@ -887,7 +922,11 @@ if (nbToArchive == 0) {
                 print("WARNING: could not archive (open in Excel?): " + dirOutput + archSrcName);
             } else {
                 nbArchived = nbArchived + 1;
-                print("Archived: " + archSrcName);
+                if (transferCopy[i]) {
+                    print("Archived (previous transfer copy): " + archSrcName);
+                } else {
+                    print("Archived: " + archSrcName);
+                }
             }
         }
     }
@@ -1465,10 +1504,6 @@ for (i = 0; i < lengthOf(filelist); i++) {
                 }
             }
             if (firstSaved > 0) {
-                folder = dirOutput + "ManualROIDrawing_" + channelNames[firstSaved - 1];
-                if (!File.exists(folder)) {
-                    File.makeDirectory(folder);
-                }
                 lastDotIndex = lastIndexOf(title, ".");
                 if (lastDotIndex != -1) {
                     titleNoExt = substring(title, 0, lastDotIndex);
@@ -1476,7 +1511,17 @@ for (i = 0; i < lengthOf(filelist); i++) {
                     titleNoExt = title;
                 }
                 selectWindow("ROI Manager");
-                roiManager("Save", folder + "/" + titleNoExt + "_ManualROIDrawing.zip");
+                // v1.0.3: save the zip in EVERY saved channel folder, so that
+                // transferring any channel carries its ROI zip
+                for (k = 1; k <= nbChannelsRef; k++) {
+                    if (saveChannels[k - 1]) {
+                        folder = dirOutput + "ManualROIDrawing_" + channelNames[k - 1];
+                        if (!File.exists(folder)) {
+                            File.makeDirectory(folder);
+                        }
+                        roiManager("Save", folder + "/" + titleNoExt + "_ManualROIDrawing.zip");
+                    }
+                }
                 close("ROI Manager");
                 wait(500);
                 selectImage(id);
@@ -2270,6 +2315,7 @@ gWekaModel = newArray(maxRows);
 gWekaData = newArray(maxRows);
 gWekaVersion = newArray(maxRows);
 gRoi = newArray(maxRows);
+gManualRoi = newArray(maxRows);
 gArea = newArray(maxRows);
 gMean = newArray(maxRows);
 gMin = newArray(maxRows);
@@ -2345,12 +2391,65 @@ for (i = 0; i < numFile; i++) {
 		close(wekaWin);
 
 		// --- Apply Manual ROI drawing ROI (Clear Outside) on the probability map ---
+		// v1.0.2: the ROI zip is saved under the ORIGINAL image name (no channel
+		// suffix), while the transferred image carries one: e.g. image
+		// "Snap-45868_EGFP.tif" with zip "Snap-45868_ManualROIDrawing.zip".
+		// If the direct name is not found, fall back to any
+		// <X>_ManualROIDrawing.zip where the image base starts with "X_".
 		roiZip = dirRes + base + "_ManualROIDrawing.zip";
+		if (!File.exists(roiZip)) {
+			listRz = getFileList(dirRes);
+			for (q = 0; q < lengthOf(listRz); q++) {
+				if (endsWith(listRz[q], "_ManualROIDrawing.zip")) {
+					rzBase = substring(listRz[q], 0, lengthOf(listRz[q]) - lengthOf("_ManualROIDrawing.zip"));
+					if (startsWith(base, rzBase + "_")) {
+						roiZip = dirRes + listRz[q];
+						print("ROI zip matched by image name prefix: " + listRz[q]);
+						q = lengthOf(listRz);
+					}
+				}
+			}
+		}
 		clearRoiManager(); // do not keep ROIs of the previous image
+		roiApplied = 0;
 		if (File.exists(roiZip)) {
 			roiManager("Open", roiZip);
-			roiManager("Select", 0);
-			run("Clear Outside", "stack");
+			nbCellRoi = roiManager("count");
+			if (nbCellRoi > 0) {
+				roiApplied = 1;
+				// the probability map window is ACTIVE here, but saveAs has
+				// RENAMED it to "<base>_Probability maps": never select it by
+				// title, come back by window ID
+				probWinId = getImageID();
+				// v1.0.3: label image (traced cell ROI i filled with value i) used for
+				// (a) the union selection that clears outside every traced ROI,
+				// (b) the "Manual ROI" attribution of each detected object
+				lblW = getWidth();
+				lblH = getHeight();
+				// 8-bit label image: the Fill of a gray value 1..255 writes it
+				// EXACTLY (on 16-bit it would be scaled x257: 1 -> 257, 2 -> 514)
+				newImage("SQ_cell_labels", "8-bit black", lblW, lblH, 1);
+				lblId = getImageID();
+				for (lblR = 0; lblR < nbCellRoi; lblR++) {
+					roiManager("Select", lblR);
+					setForegroundColor(lblR + 1, lblR + 1, lblR + 1);
+					run("Fill");
+				}
+				// restore the default foreground: roiManager("Draw") later draws
+				// the _CountSummary outlines with it (v1.0.3 hotfix: the CountSummary
+				// turned black when the gray label values were left in place)
+				setForegroundColor(255, 255, 255);
+				// union of every traced ROI (single path: works for 1 or several)
+				setThreshold(1, 255);
+				run("Create Selection");
+				roiManager("Add"); // union ROI = index nbCellRoi in the manager
+				selectImage(probWinId);
+				roiManager("Select", nbCellRoi);
+				run("Clear Outside", "stack");
+				print("ROI zip: " + nbCellRoi + " traced ROI(s) - union applied to the probability map");
+			} else {
+				print("WARNING: the ROI zip is empty, no ROI to apply: " + roiZip);
+			}
 		} else {
 			print("WARNING: no Manual ROI drawing ROI zip found for " + file + " - Clear Outside skipped");
 		}
@@ -2565,6 +2664,11 @@ for (i = 0; i < numFile; i++) {
 		}
 		print("Threshold used for " + file + ": " + thrMethod + " [" + thrMin + " - " + thrMax + "]");
 
+		// v1.0.3: purge the traced cell/union ROIs before Analyze Particles
+		// (the label image keeps the cell geometry for the attribution);
+		// without this purge the traced cell ROIs were counted as objects
+		clearRoiManager();
+
 		// --- Analyze Particles (parameters applied, ROIs added to manager) ---
 		if (particlesChoice == "Yes") {
 			run("Analyze Particles...", "size=" + minSize + "-" + maxSize + " circularity=" + minCirc + "-" + maxCirc + " show=" + showOption + " display exclude clear add");
@@ -2574,6 +2678,24 @@ for (i = 0; i < numFile; i++) {
 
 		nRoi = roiManager("count");
 		print("Objects detected in " + file + ": " + nRoi);
+
+		// v1.0.3: attribute each detected object to its traced cell ROI
+		// (index of the label value under the object; 0 = no traced ROI)
+		cellOfObj = newArray(nRoi);
+		for (r = 0; r < nRoi; r++) {
+			cellOfObj[r] = 0;
+		}
+		if (roiApplied == 1 && nRoi > 0) {
+			for (r = 0; r < nRoi; r++) {
+				selectImage(lblId);
+				roiManager("Select", r);
+				getStatistics(lblArea, lblMean, lblMin, lblMax);
+				cellOfObj[r] = round(lblMean);
+			}
+			print("Manual ROI attribution: " + nRoi + " object(s) attributed to their traced cell ROI");
+			selectImage(lblId);
+			close();
+		}
 
 		if (nRoi == 0) {
 			// ---------- No object detected: log, Excel row = zero, continue ----------
@@ -2585,6 +2707,7 @@ for (i = 0; i < numFile; i++) {
 			run("Clear Results");
 			setResult("File", 0, file);
 			setResult("Roi", 0, "No object detected");
+			setResult("Manual ROI", 0, 0);
 			setResult("Area", 0, 0);
 			setResult("Mean", 0, 0);
 			setResult("Min", 0, 0);
@@ -2602,6 +2725,7 @@ for (i = 0; i < numFile; i++) {
 			// Global summary row (counted as zero by the VBA macro)
 			gFile[nbRows] = file;
 			gRoi[nbRows] = "No object detected";
+			gManualRoi[nbRows] = 0;
 			gArea[nbRows] = 0;
 			gMean[nbRows] = 0;
 			gMin[nbRows] = 0;
@@ -2659,6 +2783,7 @@ for (i = 0; i < numFile; i++) {
 				// Global summary row
 				gFile[nbRows] = file;
 				gRoi[nbRows] = "Roi" + (r + 1);
+				gManualRoi[nbRows] = cellOfObj[r];
 				gArea[nbRows] = fArea[r];
 				gMean[nbRows] = fMean[r];
 				gMin[nbRows] = fMin[r];
@@ -2678,6 +2803,7 @@ for (i = 0; i < numFile; i++) {
 			for (r = 0; r < nRoi; r++) {
 				setResult("File", r, file);
 				setResult("Roi", r, "Roi" + (r + 1));
+				setResult("Manual ROI", r, cellOfObj[r]);
 				setResult("Area", r, fArea[r]);
 				setResult("Mean", r, fMean[r]);
 				setResult("Min", r, fMin[r]);
@@ -2711,6 +2837,7 @@ run("Clear Results");
 for (r = 0; r < nbRows; r++) {
 	setResult("File", r, gFile[r]);
 	setResult("Roi", r, gRoi[r]);
+	setResult("Manual ROI", r, gManualRoi[r]);
 	setResult("Area", r, gArea[r]);
 	setResult("Mean", r, gMean[r]);
 	setResult("Min", r, gMin[r]);
