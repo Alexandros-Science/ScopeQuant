@@ -1,5 +1,7 @@
 # ScopeQuant
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25547558.svg)](https://doi.org/10.5281/zenodo.25547558)
+
 Batch image-quantification workflow for microscopy, made of two components that work together:
 
 1. **`ScopeQuant_Workflow.ijm`** (v1.0.3) — an extensible ImageJ (Fiji) macro pipeline that performs batch pre-processing and quantification of microscopy images, with settings persistence and automatic archiving of previous runs (pre-processing modes).
@@ -116,7 +118,12 @@ ScopeQuant relies on [Trainable Weka Segmentation](https://doi.org/10.1093/bioin
 
 ## Citation
 
-If you use this workflow in your research, please cite it. The repository metadata is in [`CITATION.cff`](CITATION.cff). A Zenodo DOI is issued for each tagged release; it will be referenced here once available.
+If you use this workflow in your research, please cite it. The repository metadata is in [`CITATION.cff`](CITATION.cff).
+
+> **Pouget A.** ScopeQuant v1.0.3 [Computer software]. Zenodo; 2026. [doi:10.5281/zenodo.25547559](https://doi.org/10.5281/zenodo.25547559)
+
+- **DOI of this release (v1.0.3):** [10.5281/zenodo.25547559](https://doi.org/10.5281/zenodo.25547559) — cite this one when your results were produced with a specific version
+- **Concept DOI (resolves to the latest version):** [10.5281/zenodo.25547558](https://doi.org/10.5281/zenodo.25547558) — cite this one to reference the software as a whole
 
 ## License
 
